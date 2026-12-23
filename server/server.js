@@ -1,0 +1,32 @@
+const express = require('express');
+const cors = require('cors');
+const mongoose = require('mongoose');
+
+if (!process.env.JWT_SECRET) {
+  console.error('JWT_SECRET is missing in server/.env');
+  process.exit(1);
+}
+const app = express();
+app.use(cors());
+app.use(express.json());
+app.use('/api/auth', require('./routes/auth'));
+
+app.use('/api/products', require('./routes/products'));
+app.use('/api/cart', require('./routes/cart'));
+app.use('/api/orders', require('./routes/orders'));
+
+app.use((req, res) => res.status(404).json({ message: 'Route not found' }));
+app.use((err, req, res, next) => {
+  const bad = ['ValidationError', 'CastError', 'MulterError'].includes(err.name);
+  const status = bad ? 400 : err.status || 500;
+  if (status === 500) console.error(err);
+  res.status(status).json({ message: status === 500 ? 'Server error' : err.message });
+});
+
+mongoose.connect(process.env.MONGO_URI).then(() => {
+  const port = process.env.PORT || 4000;
+  app.listen(port, () => console.log('Server running on port ' + port));
+}).catch((err) => {
+  console.error('MongoDB connection failed:', err.message);
+  process.exit(1);
+});
